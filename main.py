@@ -4,6 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 app = FastAPI()
 
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
 GREENHOUSE_COMPANIES = [
     "stripe",
     "airbnb",
