@@ -6,42 +6,70 @@ app = FastAPI()
 @app.get("/")
 def home():
     return {
-        "status":"running",
-        "message":"Job Aggregator API Active"
+        "status": "running",
+        "message": "Job Aggregator API Active"
     }
 
 
+GREENHOUSE_COMPANIES = [
+    "stripe",
+    "airbnb",
+    "notion",
+    "discord",
+    "scale-ai"
+]
+
+
 @app.get("/jobs/search")
-def search_jobs(keywords:str):
+def search_jobs(keywords: str):
 
-    jobs=[]
+    jobs = []
 
-    try:
+    for company in GREENHOUSE_COMPANIES:
 
-        response=requests.get(
-            "https://boards-api.greenhouse.io/v1/boards/openai/jobs"
-        )
+        try:
 
-        data=response.json()
+            url = f"https://boards-api.greenhouse.io/v1/boards/{company}/jobs"
 
-        for job in data.get("jobs",[]):
+            response = requests.get(url)
 
-            if keywords.lower() in job["title"].lower():
+            if response.status_code != 200:
+                continue
 
-                jobs.append({
+            data = response.json()
 
-                    "jobId":job["id"],
-                    "title":job["title"],
-                    "location":job["location"]["name"],
-                    "applyUrl":job["absolute_url"]
+            for job in data.get("jobs", []):
 
-                })
+                title = job.get("title", "")
 
-    except Exception as e:
+                if keywords.lower() in title.lower():
 
-        return {"error":str(e)}
+                    jobs.append({
+
+                        "jobId": str(job.get("id")),
+
+                        "title": title,
+
+                        "company": company,
+
+                        "location": job.get(
+                            "location", {}
+                        ).get(
+                            "name",
+                            "Unknown"
+                        ),
+
+                        "applyUrl": job.get(
+                            "absolute_url",
+                            ""
+                        )
+
+                    })
+
+        except Exception:
+            continue
 
     return {
-        "count":len(jobs),
-        "jobs":jobs
+        "count": len(jobs),
+        "jobs": jobs
     }
