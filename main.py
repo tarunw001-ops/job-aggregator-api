@@ -19,16 +19,15 @@ GREENHOUSE_COMPANIES = [
 def get_company_jobs(company, keywords):
 
     jobs=[]
-
     words=keywords.lower().split()
 
     try:
-
         url=f"https://boards-api.greenhouse.io/v1/boards/{company}/jobs"
 
-        response=requests.get(url,timeout=5)
+        response=requests.get(url, timeout=5)
 
-        if response.status_code!=200:
+        if response.status_code != 200:
+            print(f"{company} failed:", response.status_code)
             return []
 
         data=response.json()
@@ -40,37 +39,28 @@ def get_company_jobs(company, keywords):
             if any(word in title for word in words):
 
                 jobs.append({
-
                     "jobId":str(job.get("id","")),
-
                     "title":job.get("title",""),
-
                     "company":company,
-
-                    "location":
-                    job.get(
-                        "location",
-                        {}
+                    "location":job.get(
+                        "location",{}
                     ).get(
-                        "name",
-                        "Unknown"
+                        "name","Unknown"
                     ),
-
-                    "applyUrl":
-                    job.get(
-                        "absolute_url",
-                        ""
+                    "applyUrl":job.get(
+                        "absolute_url",""
                     )
                 })
 
-    except:
+    except Exception as e:
+        print(f"Error for {company}: {e}")
         return []
 
     return jobs
 
 
 @app.get("/jobs/search")
-def search_jobs(keywords:str):
+def search_jobs(keywords: str = "software"):
 
     jobs=[]
 
@@ -89,8 +79,6 @@ def search_jobs(keywords:str):
             jobs.extend(result)
 
     return {
-
         "count":len(jobs),
-
         "jobs":jobs[:20]
     }
