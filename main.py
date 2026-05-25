@@ -1,15 +1,8 @@
 from fastapi import FastAPI
 import requests
+from concurrent.futures import ThreadPoolExecutor
 
 app = FastAPI()
-
-@app.get("/")
-def home():
-    return {
-        "status": "running",
-        "message": "Job Aggregator API Active"
-    }
-
 
 GREENHOUSE_COMPANIES = [
     "stripe",
@@ -19,57 +12,81 @@ GREENHOUSE_COMPANIES = [
     "scale-ai"
 ]
 
+def get_company_jobs(company, keywords):
+
+    jobs=[]
+
+    words=keywords.lower().split()
+
+    try:
+
+        url=f"https://boards-api.greenhouse.io/v1/boards/{company}/jobs"
+
+        response=requests.get(url,timeout=5)
+
+        if response.status_code!=200:
+            return []
+
+        data=response.json()
+
+        for job in data.get("jobs",[]):
+
+            title=str(job.get("title","")).lower()
+
+            if any(word in title for word in words):
+
+                jobs.append({
+
+                    "jobId":str(job.get("id","")),
+
+                    "title":job.get("title",""),
+
+                    "company":company,
+
+                    "location":
+                    job.get(
+                        "location",
+                        {}
+                    ).get(
+                        "name",
+                        "Unknown"
+                    ),
+
+                    "applyUrl":
+                    job.get(
+                        "absolute_url",
+                        ""
+                    )
+                })
+
+    except:
+        return []
+
+    return jobs
+
 
 @app.get("/jobs/search")
-def search_jobs(keywords: str):
+def search_jobs(keywords:str):
 
-    jobs = []
+    jobs=[]
 
-    for company in GREENHOUSE_COMPANIES:
+    with ThreadPoolExecutor(max_workers=5) as executor:
 
-        try:
+        results=executor.map(
+            lambda company:
+            get_company_jobs(
+                company,
+                keywords
+            ),
+            GREENHOUSE_COMPANIES
+        )
 
-            url = f"https://boards-api.greenhouse.io/v1/boards/{company}/jobs"
-
-            response = requests.get(url)
-
-            if response.status_code != 200:
-                continue
-
-            data = response.json()
-
-            for job in data.get("jobs", []):
-
-                title = job.get("title", "")
-
-                if keywords.lower() in title.lower():
-
-                    jobs.append({
-
-                        "jobId": str(job.get("id")),
-
-                        "title": title,
-
-                        "company": company,
-
-                        "location": job.get(
-                            "location", {}
-                        ).get(
-                            "name",
-                            "Unknown"
-                        ),
-
-                        "applyUrl": job.get(
-                            "absolute_url",
-                            ""
-                        )
-
-                    })
-
-        except Exception:
-            continue
+        for result in results:
+            jobs.extend(result)
 
     return {
-        "count": len(jobs),
-        "jobs": jobs
+
+        "count":len(jobs),
+
+        "jobs":jobs[:20]
     }
